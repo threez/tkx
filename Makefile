@@ -1,6 +1,13 @@
-.PHONY: all clean fmt fmtcheck lint fix docs spec version tag
+.PHONY: all clean fmt fmtcheck lint fix docs spec version tag build install uninstall
+
+PREFIX ?= /usr/local
+BINDIR = $(PREFIX)/bin
+MANDIR = $(PREFIX)/share/man/man1
 
 all: clean fmt lint docs spec
+
+build:
+	shards build --release --no-debug
 
 fmt:
 	crystal tool format
@@ -40,3 +47,13 @@ tag:
 	@V=$$(grep '^version:' shard.yml | sed -E 's/^version:[[:space:]]*//'); \
 	git tag -a "v$$V" -m "Release v$$V"; \
 	echo "tagged v$$V"
+
+# Install the tkx binary and man page (FreeBSD install(1); override PREFIX
+# to install elsewhere, default /usr/local).
+install: build
+	install -d $(BINDIR) $(MANDIR)
+	install -m 0555 bin/tkx $(BINDIR)/tkx
+	install -m 0444 man/tkx.1 $(MANDIR)/tkx.1
+
+uninstall:
+	rm -f $(BINDIR)/tkx $(MANDIR)/tkx.1
