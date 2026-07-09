@@ -1,0 +1,346 @@
+.TH TKX 1 "2026-07-09" "tkx 0.1.0" "User Commands"
+.SH NAME
+tkx \- minimal ticket system with dependency tracking
+.SH SYNOPSIS
+.B tkx
+.I command
+.RI [ args ...]
+.SH DESCRIPTION
+.B tkx
+is a git-backed issue tracker for AI agents, written in Crystal and
+compiled into a single dependency-free binary. Tickets are stored as
+markdown files with YAML frontmatter under
+.B .tickets/
+in the current git checkout, which lets agents and humans grep or read
+them directly instead of shelling out to a separate database or API.
+.PP
+.B tkx
+searches the current directory and its parents for a
+.B .tickets
+directory (overridable with the
+.B TICKETS_DIR
+environment variable; see
+.B ENVIRONMENT
+below). Every ticket ID is a short hash-based string (e.g.
+.IR nw-5c46 ),
+and every command that takes an ID accepts an unambiguous partial
+prefix, so
+.B "tkx show 5c4"
+matches
+.IR nw-5c46 .
+.PP
+Every command below, including
+.BR ls ,
+.BR query ,
+.BR edit ", and"
+.BR tui ,
+is a true built-in of the one binary; there is no external plugin
+mechanism.
+.SH COMMANDS
+.TP
+.BI "create " "[title] " "[options]"
+Create a new ticket and print its ID. Options:
+.RS
+.TP
+.BR \-d ", " \-\-description " " \fITEXT\fR
+Description text.
+.TP
+.BR \-\-design " " \fITEXT\fR
+Design notes.
+.TP
+.BR \-\-acceptance " " \fITEXT\fR
+Acceptance criteria.
+.TP
+.BR \-p ", " \-\-priority " " \fIN\fR
+Priority, 0\(en4 where 0 is highest. Default: 2.
+.TP
+.BR \-t ", " \-\-type " " \fITYPE\fR
+Ticket type: one of
+.IR bug ", " feature ", " task ", " epic ", " chore .
+Default: task.
+.TP
+.BR \-a ", " \-\-assignee " " \fINAME\fR
+Assignee.
+.TP
+.BR \-\-external\-ref " " \fIREF\fR
+External reference, e.g.
+.I gh-123
+or
+.IR JIRA-456 .
+.TP
+.BR \-\-parent " " \fIID\fR
+Parent ticket ID.
+.TP
+.BR \-\-tags " " \fITAGS\fR
+Comma-separated tags, e.g.
+.IR ui,backend,urgent .
+.RE
+.TP
+.BI "start " id
+Set a ticket's status to
+.IR in_progress .
+.TP
+.BI "close " id
+Set a ticket's status to
+.IR closed .
+.TP
+.BI "reopen " id
+Set a ticket's status to
+.IR open .
+.TP
+.BI "status " "id status"
+Set a ticket's status directly. Status must be one of
+.IR open ", " in_progress ", " closed .
+.TP
+.BI "dep " "id dep-id"
+Record that ticket
+.I id
+depends on ticket
+.IR dep-id .
+.TP
+.BI "dep tree " "[--full] id"
+Print the dependency tree rooted at
+.IR id .
+By default, tickets that appear more than once in the tree are
+deduplicated (shown once, elsewhere referenced); pass
+.B \-\-full
+to print every branch in full, without deduplication.
+.TP
+.B "dep cycle"
+Scan all open tickets for dependency cycles and report them.
+.TP
+.BI "undep " "id dep-id"
+Remove a previously recorded dependency.
+.TP
+.BI "link " "id id " "[id...]"
+Symmetrically link two or more tickets together (not a dependency
+relationship, just a cross-reference).
+.TP
+.BI "unlink " "id target-id"
+Remove a link between two tickets.
+.TP
+.B open
+List all open tickets.
+.TP
+.B active
+List all tickets that are open or in_progress.
+.TP
+.BI "mine " "[--active|--open|--in_progress]"
+List tickets assigned to the current user, as determined by the local
+.B git user.name
+configuration. With no flag, all statuses are shown; the flags
+restrict the listing to open+in_progress, open only, or in_progress
+only, respectively.
+.TP
+.BI "ready " "[options]"
+List open/in-progress tickets whose dependencies are all resolved
+(i.e. ready to work on). Options:
+.RS
+.TP
+.BR \-a ", " \-\-assignee " " \fINAME\fR
+Filter by assignee.
+.TP
+.BR \-T ", " \-\-tag " " \fITAG\fR
+Filter by tag.
+.RE
+.TP
+.BI "blocked " "[options]"
+List open/in-progress tickets that have unresolved dependencies. Takes
+the same
+.B \-a/\-\-assignee
+and
+.B \-T/\-\-tag
+options as
+.BR ready .
+.TP
+.BI "closed " "[options]"
+List recently closed tickets, most recently modified first (default
+limit: 20). Options:
+.RS
+.TP
+.BR \-a ", " \-\-assignee " " \fINAME\fR
+Filter by assignee.
+.TP
+.BR \-T ", " \-\-tag " " \fITAG\fR
+Filter by tag.
+.TP
+.BR \-\-limit " " \fIN\fR
+Maximum number of tickets to show. Default: 20.
+.RE
+.TP
+.BI "show " "id " "[options]"
+Display a ticket's full contents. Options:
+.RS
+.TP
+.B \-\-plain
+Disable markdown styling, even when connected to an interactive
+terminal.
+.RE
+.TP
+.BI "add\-note " "id " "[text]"
+Append a timestamped note to a ticket. If
+.I text
+is omitted, the note body is read from standard input, so notes can be
+piped in.
+.TP
+.BI "ls, list " "[options]"
+List tickets, optionally filtered.
+.B list
+is an alias for
+.BR ls .
+Options:
+.RS
+.TP
+.BR \-\-status " " \fISTATUS\fR
+Filter by status:
+.IR open ", " in_progress ", or " closed .
+.TP
+.BR \-a ", " \-\-assignee " " \fINAME\fR
+Filter by assignee.
+.TP
+.BR \-T ", " \-\-tag " " \fITAG\fR
+Filter by tag.
+.RE
+.TP
+.BI "query " "[jq-filter]"
+Output all tickets as JSON. Plain output (no filter) is generated
+natively and needs nothing beyond the
+.B tkx
+binary. If a
+.I jq-filter
+expression is given, it is passed through to an external
+.BR jq (1)
+process, which must be installed and on
+.BR PATH .
+.TP
+.BI "edit " id
+Open a ticket's file in
+.BR $EDITOR .
+.TP
+.B tui
+Launch a full-screen interactive terminal UI for browsing, filtering,
+and editing tickets. See
+.B TUI
+below.
+.TP
+.BI "help " "[command]"
+Print general usage, or detailed usage for a single command.
+.SH TUI
+.B tkx tui
+opens a sortable, filterable table of every ticket:
+.B "Up/Down"
+navigate,
+.B Enter
+opens a ticket,
+.B /
+filters by substring (id, title, assignee, tags),
+.B s
+cycles the sort column,
+.B f
+cycles the status filter (All \(-> Open \(-> In Progress \(-> Closed).
+.B n
+creates a new ticket,
+.B d
+deletes the selected ticket (with a confirmation prompt),
+.B ?
+shows a help popup, and
+.B q
+quits.
+.PP
+.B Enter
+on a ticket opens a split-screen detail view: an editable form on the
+left, that ticket's notes on the right;
+.B Tab
+switches focus between panes. Field edits
+.RI ( Enter
+to start editing, then
+.B Esc
+or
+.B Enter
+to commit) write straight to the ticket file immediately \(em there is
+no separate save step.
+.B a
+opens a small form to append a timestamped note;
+.B d
+deletes the ticket currently open;
+.B Esc
+backs out one screen at a time.
+.PP
+The new-ticket and add-note screens are the exception to immediate
+persistence, since there is nothing on disk yet to write to: fill in
+the new-ticket form and press
+.B s
+to save and create it, or
+.B Esc
+to discard the draft. For a note,
+.B Esc
+commits the note text and appends it, and a second
+.B Esc
+returns to the ticket.
+.SH ENVIRONMENT
+.TP
+.B TICKETS_DIR
+Path to the ticket store. If set and non-empty, this value is used
+directly and no directory search is performed. If unset, or empty,
+.B tkx
+walks upward from the current directory looking for an existing
+.B .tickets
+directory. Write-capable commands
+.RI ( create " and " tui )
+may initialize a fresh
+.B .tickets
+directory in the current directory if none is found anywhere above
+it; all other commands fail with an error if no
+.B .tickets
+directory exists.
+.TP
+.B EDITOR
+Editor invoked by
+.BR "tkx edit" .
+.SH FILES
+.TP
+.B .tickets/*.md
+One markdown file per ticket, named after its ticket ID, with YAML
+frontmatter (status, priority, type, assignee, dependencies, tags,
+etc.) followed by a markdown body (description, design notes,
+acceptance criteria, and timestamped notes).
+.SH EXIT STATUS
+.TP
+.B 0
+Success.
+.TP
+.B 1
+An error occurred: unknown command, missing or ambiguous ticket ID, no
+.B .tickets
+directory found, invalid arguments, or similar.
+.SH EXAMPLES
+.TP
+Create a bug ticket and start work on it:
+.B "tkx create 'fix flaky spec' -t bug -p 1"
+.br
+.B "tkx start nw-5c46"
+.TP
+Show what's ready to work on, filtered to one assignee:
+.B "tkx ready -a vincent"
+.TP
+Record a dependency and view the tree:
+.B "tkx dep nw-5c46 nw-1a2b"
+.br
+.B "tkx dep tree nw-5c46"
+.TP
+Filter tickets with jq:
+.B "tkx query '.[] | select(.priority == 0)'"
+.SH NOTES
+.B tkx
+is a from-scratch Crystal port of
+.UR https://github.com/wedow/ticket
+wedow/ticket
+.UE ,
+sharing the same on-disk file format and core commands, but compiled
+into a single native binary instead of shelling out to bash/awk, and
+without upstream's plugin system.
+.SH SEE ALSO
+.BR git (1),
+.BR jq (1)
+.SH AUTHOR
+Vincent Landgraf <vincent@landgrafx.de>

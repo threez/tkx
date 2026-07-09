@@ -99,6 +99,9 @@ Every command above is a true built-in of the single `tkx` binary. `tkx`
 (like upstream) also searches parent directories for `.tickets/`,
 overridable with the `TICKETS_DIR` env var.
 
+See [`man/tkx.1`](man/tkx.1) for the full command reference (`man
+./man/tkx.1`, or `man tkx` if you've installed it into your `MANPATH`).
+
 ## TUI
 
 ```bash
