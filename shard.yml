@@ -1,0 +1,22 @@
+name: tkx
+version: 0.1.0
+
+authors:
+  - Vincent Landgraf <vincent@landgrafx.de>
+
+targets:
+  tkx:
+    main: src/main.cr
+
+crystal: '>= 1.19.0'
+
+dependencies:
+  tui:
+    github: threez/tui.cr
+
+development_dependencies:
+  ameba:
+    github: crystal-ameba/ameba
+    version: ~> 1.6.0
+
+license: MIT
