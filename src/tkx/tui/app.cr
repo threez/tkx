@@ -23,10 +23,13 @@ module Tkx::Tui
   # comments pane has focus on the Edit screen (see #comments_focused?),
   # "delete ticket" for 'd' otherwise; 'a' means "add note" both there and
   # on the Show screen (see #on_show_page?), since Show has no separate
-  # comments pane to focus. 's'/'c'/'r' change status (start/close/reopen,
-  # mirroring Commands::Status) only from the Show screen, and only when
-  # the ticket's current status makes that particular transition valid
-  # (see #change_status/#status_action_hint). 'f'/'t'/'i'/'m' are the list
+  # comments pane to focus. 's'/'c' change status (start/close, mirroring
+  # Commands::Status) only from the Show screen, and only when the
+  # ticket's current status makes that particular transition valid (see
+  # #change_status/#status_action_hint). 'r' is mutually exclusive by
+  # screen, same as 's': reload the list from disk on the list screen
+  # (#reload_list), reopen the ticket on the Show screen (#reopen_ticket)
+  # -- see #handle_reload_or_reopen_char. 'f'/'t'/'i'/'m' are the list
   # screen's four filter dimensions (status/tags/type/assignee -- see
   # TicketTableSource), 'm' being a plain on/off toggle rather than a
   # picker since "assigned to me" only ever has one meaningful value.
@@ -108,7 +111,7 @@ module Tkx::Tui
       type_label = types.empty? ? "All" : types.to_a.sort.join(',')
       mine_label = @list_source.assignee_filter.empty? ? "mine" : "mine[on]"
       " n:new  d:delete  f:filter[#{@list_source.status_filter_label}]  t:tags[#{tag_label}]  " \
-      "i:type[#{type_label}]  m:#{mine_label}  ?:help  q:quit"
+      "i:type[#{type_label}]  m:#{mine_label}  r:reload  ?:help  q:quit"
     end
 
     private def handle_key(ev : TUI::KeyEvent) : Nil
@@ -242,8 +245,23 @@ module Tkx::Tui
       case char
       when 's' then handle_save_or_start_char
       when 'c' then close_ticket
-      when 'r' then reopen_ticket
+      when 'r' then handle_reload_or_reopen_char
       end
+    end
+
+    # Mutually exclusive by screen, same convention as
+    # #handle_save_or_start_char: 'r' reloads the ticket list from disk
+    # while on the list screen (picking up tickets created/edited outside
+    # this TUI), and reopens the current ticket from the Show screen
+    # otherwise -- each guards itself via #on_list_screen?/#on_show_page?.
+    private def handle_reload_or_reopen_char : Nil
+      reload_list
+      reopen_ticket
+    end
+
+    private def reload_list : Nil
+      return unless on_list_screen?
+      refresh_list
     end
 
     # Mutually exclusive by screen ('s' is "save & create" while a new
@@ -309,6 +327,7 @@ module Tkx::Tui
     private def show_help : Nil
       help = TUI::Popup.centered(@screen, "Help",
         "Enter:open  n:new  d:delete  f:filter  t:tag filter  i:type filter  m:assigned to me  " \
+        "r:reload  " \
         "/:search  s:sort  " \
         "(ticket) Tab:switch pane  Enter:edit/open relation  a:add note  " \
         "s:start  c:close  r:reopen  d:delete  " \
