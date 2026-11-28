@@ -7,9 +7,11 @@ require "./note_edit_draft"
 
 module Tkx::Tui
   STATUS_OPTIONS = [
-    TUI::FormEnumOption.new("Open", "open"),
+    TUI::FormEnumOption.new("Backlog", "open"),
+    TUI::FormEnumOption.new("Ready", "ready"),
     TUI::FormEnumOption.new("In Progress", "in_progress"),
-    TUI::FormEnumOption.new("Closed", "closed"),
+    TUI::FormEnumOption.new("Review", "review"),
+    TUI::FormEnumOption.new("Done", "closed"),
   ]
 
   TYPE_OPTIONS = [
@@ -19,6 +21,11 @@ module Tkx::Tui
     TUI::FormEnumOption.new("Epic", "epic"),
     TUI::FormEnumOption.new("Chore", "chore"),
   ]
+
+  # "(none)" first so an estimate can be cleared again, then the Fibonacci
+  # story points tkx accepts everywhere else (Ticket::ESTIMATES).
+  ESTIMATE_OPTIONS = [TUI::FormEnumOption.new("(none)", "")] +
+                     Tkx::Ticket::ESTIMATES.to_a.map { |points| TUI::FormEnumOption.new(points.to_s, points.to_s) }
 
   PRIORITY_OPTIONS = [
     TUI::FormEnumOption.new("P0 - Critical", "0"),
@@ -107,6 +114,13 @@ module Tkx::Tui
           set: ->(t : Tkx::Ticket, v : String) { t.priority = v; @repository.save(t); nil },
           build: -> { TUI::EnumField.new(PRIORITY_OPTIONS).as(TUI::FormField) },
           rows: PRIORITY_OPTIONS.size,
+        ),
+        TUI::Form::FieldSpec(Tkx::Ticket).new(
+          "Estimate",
+          get: ->(t : Tkx::Ticket) { t.estimate.to_s },
+          set: ->(t : Tkx::Ticket, v : String) { t.estimate = v.to_i?; @repository.save(t); nil },
+          build: -> { TUI::EnumField.new(ESTIMATE_OPTIONS).as(TUI::FormField) },
+          rows: ESTIMATE_OPTIONS.size,
         ),
         TUI::Form::FieldSpec(Tkx::Ticket).new(
           "Assignee",

@@ -7,10 +7,32 @@ module Tkx
     # Legacy/foreign status values that get normalized to a canonical one on
     # read (e.g. tickets written by tooling that used "done" instead of
     # tkx's "closed"). Anything not in this table passes through unchanged.
-    STATUS_ALIASES = {"done" => "closed"}
+    STATUS_ALIASES = {"done" => "closed", "backlog" => "open"}
+
+    # Board phases in lifecycle order. The stored status stays backward
+    # compatible ("open" is the backlog, "closed" is done); the label is
+    # what the board and CLI show.
+    PHASES = {
+      {"open", "backlog"},
+      {"ready", "ready"},
+      {"in_progress", "in_progress"},
+      {"review", "review"},
+      {"closed", "done"},
+    }
+
+    # Every status value a ticket may carry.
+    STATUSES = PHASES.map(&.first)
+
+    # Allowed story-point estimates (Fibonacci).
+    ESTIMATES = {1, 2, 3, 5, 8, 13}
 
     def self.normalize_status(raw : String) : String
       STATUS_ALIASES.fetch(raw, raw)
+    end
+
+    # Human label for a stored status ("open" -> "backlog").
+    def self.phase_label(status : String) : String
+      PHASES.find { |(value, _)| value == status }.try(&.last) || status
     end
 
     def self.iso_date(time : Time = Time.utc) : String
@@ -91,6 +113,8 @@ module Tkx
     property notes : Array(Note)
     property raw_fields : Hash(String, String)
     property created : String
+    property estimate : Int32?
+    property rank : Int32?
 
     def initialize(
       @id : String,
@@ -108,11 +132,19 @@ module Tkx
       @notes : Array(Note),
       @raw_fields : Hash(String, String),
       @created : String,
+      @estimate : Int32? = nil,
+      @rank : Int32? = nil,
     )
     end
 
     def priority_i : Int32
       priority.to_i? || 2
+    end
+
+    # Board/list ordering key: manual rank first (unranked last), then
+    # priority, then id.
+    def sort_key : {Int32, Int32, String}
+      {rank || Int32::MAX, priority_i, id}
     end
 
     def has_tag?(tag : String) : Bool
@@ -162,6 +194,7 @@ module Tkx
       property external_ref = ""
       property parent = ""
       property tags = ""
+      property estimate : Int32? = nil
     end
   end
 end

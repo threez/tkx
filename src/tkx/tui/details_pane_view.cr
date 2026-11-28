@@ -61,6 +61,7 @@ module Tkx::Tui
       rows << Row.new(nil, labeled("Type", @ticket.type))
       rows << Row.new(nil, labeled("Assignee", @ticket.assignee))
       rows << Row.new(nil, labeled("Created", @ticket.created))
+      @ticket.estimate.try { |points| rows << Row.new(nil, labeled("Estimate", "#{points} pts")) }
       rows << Row.new(nil, labeled("Tags", @ticket.tags.join(", "))) unless @ticket.tags.empty?
       rows << Row.new(nil, "")
       rows

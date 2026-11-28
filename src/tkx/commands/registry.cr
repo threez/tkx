@@ -1,6 +1,10 @@
 require "./command"
 require "./create"
 require "./status"
+require "./estimate"
+require "./phase"
+require "./rank"
+require "./board"
 require "./dep"
 require "./link"
 require "./listing"
@@ -25,12 +29,12 @@ module Tkx
     {% for klass in Command.subclasses %}
       {% for method in klass.methods %}
         {% for ann in method.annotations(Register) %}
-          REGISTRY[{{ann[:name] || method.name.stringify}}] = Entry.new(
-            usage: {{ann[:usage]}},
-            summary: {{ann[:summary]}},
-            run: ->(repo : Repo, rest : Array(String)) { {{klass}}.new(repo, rest).{{method.name}} },
+          REGISTRY[{{ ann[:name] || method.name.stringify }}] = Entry.new(
+            usage: {{ ann[:usage] }},
+            summary: {{ ann[:summary] }},
+            run: ->(repo : Repo, rest : Array(String)) { {{ klass }}.new(repo, rest).{{ method.name }} },
             {% if ann[:flags] %}
-            register_flags: ->(repo : Repo) { i = {{klass}}.new(repo, [] of String); i.{{ann[:flags].id}}; i.parser },
+            register_flags: ->(repo : Repo) { i = {{ klass }}.new(repo, [] of String); i.{{ ann[:flags].id }}; i.parser },
             {% end %}
           )
         {% end %}

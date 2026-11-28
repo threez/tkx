@@ -18,11 +18,10 @@ module Tkx
       end
 
       # "Active" mirrors the TUI's default table filter (see
-      # TicketTableSource::STATUS_FILTERS) -- open + in_progress, i.e.
-      # everything that isn't done yet.
-      @[Register(usage: "active", summary: "List all open + in_progress tickets")]
+      # TicketTableSource::STATUS_FILTERS) -- every phase except done.
+      @[Register(usage: "active", summary: "List all tickets that are not done (backlog, ready, in_progress, review)")]
       def active : Int32
-        list_by_status(Set{"open", "in_progress"})
+        list_by_status(Set{"open", "ready", "in_progress", "review"})
       end
 
       # Every ticket assigned to the current git user (see Tkx::GitUser),
@@ -46,12 +45,12 @@ module Tkx
       end
 
       def register_mine_flags : Nil
-        parser.switch("--active", desc: "Only open + in_progress") { @status_filter = Set{"open", "in_progress"} }
+        parser.switch("--active", desc: "Only tickets that are not done") { @status_filter = Set{"open", "ready", "in_progress", "review"} }
         parser.switch("--open", desc: "Only open") { @status_filter = Set{"open"} }
         parser.switch("--in_progress", desc: "Only in_progress") { @status_filter = Set{"in_progress"} }
       end
 
-      @[Register(usage: "ready [options]", summary: "List open/in-progress tickets with deps resolved", flags: :register_assignee_tag_flags)]
+      @[Register(usage: "ready [options]", summary: "List unfinished tickets whose deps are resolved (unblocked; not the 'ready' phase)", flags: :register_assignee_tag_flags)]
       def ready : Int32
         register_assignee_tag_flags
         return 1 unless parser.parse!
@@ -64,7 +63,7 @@ module Tkx
         0
       end
 
-      @[Register(usage: "blocked [options]", summary: "List open/in-progress tickets with unresolved deps", flags: :register_assignee_tag_flags)]
+      @[Register(usage: "blocked [options]", summary: "List unfinished tickets with unresolved deps", flags: :register_assignee_tag_flags)]
       def blocked : Int32
         register_assignee_tag_flags
         return 1 unless parser.parse!
@@ -115,7 +114,7 @@ module Tkx
       end
 
       private def print_rows(rows : Array(Ticket)) : Nil
-        rows.sort_by! { |ticket| {ticket.priority_i, ticket.id} }
+        rows.sort_by!(&.sort_key)
         rows.each do |ticket|
           puts "%-8s [P%s][%s] - %s" % [ticket.id, display_priority(ticket), ticket.status, ticket.title]
         end

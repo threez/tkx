@@ -90,12 +90,12 @@ module Tkx
     end
 
     private def find_cycle(node : String, state : Hash(String, Int32), path : Array(String) = [] of String) : Array(String)?
-      return nil unless statuses.has_key?(node)
-      return nil if (state[node]? || 0) == 2
+      return unless statuses.has_key?(node)
+      return if (state[node]? || 0) == 2
 
       if (state[node]? || 0) == 1
         idx = path.index(node)
-        return nil unless idx
+        return unless idx
         return path[idx..] + [node]
       end
 

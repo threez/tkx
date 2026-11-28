@@ -25,6 +25,17 @@ module Tkx::Adapters::Filesystem
       Dir.glob(File.join(@tickets_dir, "*.md")).sort
     end
 
+    # Every ticket file's name, mtime and size, so adding, deleting or
+    # editing any file (by this process or another, e.g. an agent using
+    # the CLI) changes the result, while a poll costs only a glob and a
+    # stat per file.
+    def fingerprint : String
+      paths.map do |path|
+        info = File.info?(path)
+        "#{File.basename(path)}:#{info.try(&.modification_time.to_unix_ns)}:#{info.try(&.size)}"
+      end.join('|')
+    end
+
     # Fresh Dir.glob + load every call -- always reflects whatever's on
     # disk right now.
     def all : Array(Ticket)
@@ -102,7 +113,7 @@ module Tkx::Adapters::Filesystem
     def ready : Array(Ticket)
       by_id = index
       by_id.values.select do |ticket|
-        {"open", "in_progress"}.includes?(ticket.status) &&
+        ticket.status != "closed" &&
           ticket.deps.all? { |dep_id| by_id[dep_id]?.try(&.status) == "closed" }
       end
     end
@@ -111,7 +122,7 @@ module Tkx::Adapters::Filesystem
       by_id = index
       rows = [] of {Ticket, Array(String)}
       by_id.each_value do |ticket|
-        next unless {"open", "in_progress"}.includes?(ticket.status)
+        next if ticket.status == "closed"
         next if ticket.deps.empty?
         blockers = ticket.deps.select { |dep_id| by_id[dep_id]?.try(&.status) != "closed" }
         rows << {ticket, blockers} unless blockers.empty?

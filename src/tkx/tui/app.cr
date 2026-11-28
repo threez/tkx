@@ -10,6 +10,8 @@ require "./note_edit_draft"
 require "./ticket_show_view"
 require "./details_pane_view"
 require "./forms"
+require "./board_view"
+require "./refreshable_table"
 
 module Tkx::Tui
   # Wires every screen (ticket list, ticket show, ticket detail/edit,
@@ -27,9 +29,9 @@ module Tkx::Tui
   # Commands::Status) only from the Show screen, and only when the
   # ticket's current status makes that particular transition valid (see
   # #change_status/#status_action_hint). 'r' is mutually exclusive by
-  # screen, same as 's': reload the list from disk on the list screen
-  # (#reload_list), reopen the ticket on the Show screen (#reopen_ticket)
-  # -- see #handle_reload_or_reopen_char. 'f'/'t'/'i'/'m' are the list
+  # screen, same as 's': reload the list or the board from disk
+  # (#reload_screen, also what automatic refresh runs), reopen the ticket
+  # on the Show screen (#reopen_ticket) -- see #handle_reload_or_reopen_char. 'f'/'t'/'i'/'m' are the list
   # screen's four filter dimensions (status/tags/type/assignee -- see
   # TicketTableSource), 'm' being a plain on/off toggle rather than a
   # picker since "assigned to me" only ever has one meaningful value.
@@ -44,6 +46,8 @@ module Tkx::Tui
   # straight to the root list. @show_stack tracks one ShowContext per
   # such screen, in nav-stack order (see #on_pop_to).
   class App
+    DEFAULT_REFRESH = 2.seconds
+
     ACCENT_BORDER = TUI::Style.new(fg: TUI.color(:yellow))
     MUTED_BORDER  = TUI::Style.new(fg: TUI.color(:gray))
 
@@ -72,10 +76,14 @@ module Tkx::Tui
       end
     end
 
-    def initialize(@repository : Tkx::TicketRepository)
+    # `refresh_interval` is how often the list/board are reloaded when
+    # something outside this process changed a ticket file (nil or zero
+    # turns automatic refresh off; 'r' always refreshes by hand).
+    def initialize(@repository : Tkx::TicketRepository, @refresh_interval : Time::Span? = DEFAULT_REFRESH)
       @screen = TUI::Screen.new
       @list_source = TicketTableSource.new(@repository)
-      @table = TUI::TableView.new(@list_source)
+      @table = RefreshableTable.new(@list_source)
+      @fingerprint = ""
 
       list_window = TUI::Window.full_screen(@screen, @table)
       list_window.border_style = TUI::Style.new(fg: TUI.color(:blue))
@@ -86,6 +94,7 @@ module Tkx::Tui
       @creating = nil.as(NewTicketDraft?)
       @creating_page = nil.as(TUI::Widget?)
       @show_stack = [] of ShowContext
+      @board_view = nil.as(BoardView?)
       @detail_comments = nil.as(CommentsView?)
       @detail_form_host = nil.as(TUI::Form::Host(Tkx::Ticket)?)
       @detail_comments_window = nil.as(TUI::Window?)
@@ -101,7 +110,43 @@ module Tkx::Tui
     end
 
     def run : Nil
+      start_auto_refresh
       @runtime.run
+    end
+
+    # Polls the repository's fingerprint from a background fiber and
+    # reloads whichever screen is on top when it changes -- so tickets
+    # edited through the CLI (e.g. by an agent) show up without a keypress.
+    # Crystal fibers are cooperative on a single thread, so this fiber only
+    # ever runs while the main loop is idle waiting for input (or at a rare
+    # I/O yield); it never interleaves with a render. Only the list and the
+    # board refresh themselves -- a ticket open in the Show/edit screens is
+    # left alone so an in-progress edit is never replaced under the user.
+    private def start_auto_refresh : Nil
+      interval = @refresh_interval
+      return if interval.nil? || interval <= Time::Span.zero
+
+      @fingerprint = @repository.fingerprint
+      spawn(name: "tkx-auto-refresh") do
+        loop do
+          sleep interval
+          begin
+            auto_refresh
+          rescue
+            # A file vanishing mid-poll or a half-written ticket: skip this
+            # tick, the next poll will see the settled state.
+          end
+        end
+      end
+    end
+
+    # A poll that found nothing new does nothing; otherwise it does exactly
+    # what pressing 'r' does (#reload_screen), then repaints since no
+    # keypress is going to trigger a render.
+    private def auto_refresh : Nil
+      return if @repository.fingerprint == @fingerprint
+
+      @runtime.render_now if reload_screen
     end
 
     private def list_hint : String
@@ -110,7 +155,7 @@ module Tkx::Tui
       types = @list_source.type_filter
       type_label = types.empty? ? "All" : types.to_a.sort.join(',')
       mine_label = @list_source.assignee_filter.empty? ? "mine" : "mine[on]"
-      " n:new  d:delete  f:filter[#{@list_source.status_filter_label}]  t:tags[#{tag_label}]  " \
+      " n:new  d:delete  b:board  f:filter[#{@list_source.status_filter_label}]  t:tags[#{tag_label}]  " \
       "i:type[#{type_label}]  m:#{mine_label}  r:reload  ?:help  q:quit"
     end
 
@@ -202,6 +247,14 @@ module Tkx::Tui
         clear_detail_context
       end
       refresh_list
+      reload_board
+    end
+
+    # Returning from a ticket opened off the board (or from any sub-screen
+    # on top of it) must show that ticket's latest status/estimate.
+    private def reload_board : Nil
+      board = @board_view
+      board.reload if board && @nav.current == board
     end
 
     private def clear_detail_context : Nil
@@ -224,6 +277,7 @@ module Tkx::Tui
       when 'q'                then exit
       when '?'                then show_help
       when 'n'                then create_ticket
+      when 'b'                then open_board
       when 'f', 't', 'i', 'm' then handle_filter_char(char)
       when 's', 'c', 'r'      then handle_status_char(char)
       when 'd'                then handle_delete_char
@@ -250,18 +304,36 @@ module Tkx::Tui
     end
 
     # Mutually exclusive by screen, same convention as
-    # #handle_save_or_start_char: 'r' reloads the ticket list from disk
-    # while on the list screen (picking up tickets created/edited outside
-    # this TUI), and reopens the current ticket from the Show screen
-    # otherwise -- each guards itself via #on_list_screen?/#on_show_page?.
+    # #handle_save_or_start_char: 'r' reloads the list or the board from
+    # disk (picking up tickets created/edited outside this TUI), and
+    # reopens the current ticket from the Show screen -- each guards itself
+    # via #reload_screen/#on_show_page?.
     private def handle_reload_or_reopen_char : Nil
-      reload_list
+      reload_screen
       reopen_ticket
     end
 
-    private def reload_list : Nil
-      return unless on_list_screen?
-      refresh_list
+    # The single reload path, shared by the 'r' key and automatic refresh so
+    # they can never behave differently: reloads whichever of the board or
+    # the list is on top (keeping the selection on the same ticket) and
+    # remembers the disk state it just loaded. Returns false, doing nothing,
+    # on any other screen -- an open ticket or form is never replaced under
+    # the user. The fingerprint is read before loading so a change landing
+    # mid-reload is picked up by the next poll instead of being lost.
+    private def reload_screen : Bool
+      fingerprint = @repository.fingerprint
+      board = @board_view
+
+      if board && @nav.current == board
+        board.reload
+      elsif on_list_screen?
+        refresh_list
+      else
+        return false
+      end
+
+      @fingerprint = fingerprint
+      true
     end
 
     # Mutually exclusive by screen ('s' is "save & create" while a new
@@ -326,14 +398,27 @@ module Tkx::Tui
 
     private def show_help : Nil
       help = TUI::Popup.centered(@screen, "Help",
-        "Enter:open  n:new  d:delete  f:filter  t:tag filter  i:type filter  m:assigned to me  " \
+        "Enter:open  n:new  d:delete  b:board  f:filter  t:tag filter  i:type filter  m:assigned to me  " \
         "r:reload  " \
         "/:search  s:sort  " \
         "(ticket) Tab:switch pane  Enter:edit/open relation  a:add note  " \
         "s:start  c:close  r:reopen  d:delete  " \
+        "(board) h/l:column  j/k:card  H/L:move phase  K/J:reorder  +/-:estimate  " \
         "(edit) Tab:switch pane  e:edit body  (comments) a:add  e:edit  d:delete  Esc:back  q:quit")
       help.border_style = TUI::Style.new(fg: TUI.color(:magenta))
       @nav.push(help.as(TUI::Widget))
+    end
+
+    # 'b' from the list screen: push the kanban board. Enter on a card
+    # opens that ticket's Show screen on top of it (see #show_ticket); Esc
+    # unwinds back to the board, then to the list.
+    private def open_board : Nil
+      return unless on_list_screen?
+
+      board = BoardView.full_screen(@screen, @repository)
+      board.on_activate = ->(ticket : Tkx::Ticket) { show_ticket(ticket); nil }
+      @board_view = board
+      @runtime.push(board.as(TUI::Widget))
     end
 
     private def cycle_filter : Nil
@@ -393,7 +478,7 @@ module Tkx::Tui
 
     private def refresh_list : Nil
       @list_source.refresh!
-      @table.reload
+      @table.reload_keeping_selection
     end
 
     # Read-only first stop for the table's Enter (see the table wiring in
@@ -466,10 +551,10 @@ module Tkx::Tui
 
     private def status_action_hint(ticket : Tkx::Ticket?) : String
       case ticket.try(&.status)
-      when "open"        then "s:start  "
-      when "in_progress" then "c:close  "
-      when "closed"      then "r:reopen  "
-      else                    ""
+      when "open", "ready"         then "s:start  c:close  "
+      when "in_progress", "review" then "c:close  "
+      when "closed"                then "r:reopen  "
+      else                              ""
       end
     end
 
@@ -647,11 +732,11 @@ module Tkx::Tui
     # usually worth a word on why, but leaving it blank and hitting Esc
     # skips it via NoteDraft's own no-op-on-empty convention.
     private def start_ticket : Nil
-      change_status({"open"}, "in_progress", "Started -- Add Note")
+      change_status({"open", "ready"}, "in_progress", "Started -- Add Note")
     end
 
     private def close_ticket : Nil
-      change_status({"open", "in_progress"}, "closed", "Closed -- Add Note")
+      change_status({"open", "ready", "in_progress", "review"}, "closed", "Closed -- Add Note")
     end
 
     private def reopen_ticket : Nil

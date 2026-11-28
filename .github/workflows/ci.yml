@@ -14,7 +14,7 @@ jobs:
 
       - uses: crystal-lang/install-crystal@v1
         with:
-          crystal: 1.20.2
+          crystal: 1.22.2
 
       - name: Cache shards
         uses: actions/cache@v4
@@ -25,8 +25,11 @@ jobs:
 
       - run: shards install
 
+      - name: Build ameba
+        run: cd lib/ameba && shards build ameba
+
       - name: Format check
-        run: crystal tool format --check
+        run: crystal tool format --check src/ spec/
 
       - name: Ameba lint
         run: lib/ameba/bin/ameba
@@ -43,7 +46,7 @@ jobs:
 
       - uses: crystal-lang/install-crystal@v1
         with:
-          crystal: 1.20.2
+          crystal: 1.22.2
 
       - name: Cache shards
         uses: actions/cache@v4

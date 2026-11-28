@@ -119,6 +119,42 @@ describe Tkx::Adapters::Filesystem::TicketRepository do
     end
   end
 
+  describe "#fingerprint" do
+    it "is stable while nothing changes" do
+      TkxSpec.in_tmp_dir do |dir|
+        TkxSpec.create_ticket(dir, "f-0001", "One")
+        repo = Tkx::Adapters::Filesystem::TicketRepository.new(TkxSpec.tickets_dir(dir))
+        repo.fingerprint.should eq(repo.fingerprint)
+      end
+    end
+
+    it "changes when a ticket is edited, added or removed" do
+      TkxSpec.in_tmp_dir do |dir|
+        TkxSpec.create_ticket(dir, "f-0001", "One")
+        repo = Tkx::Adapters::Filesystem::TicketRepository.new(TkxSpec.tickets_dir(dir))
+
+        before_edit = repo.fingerprint
+        TkxSpec.set_status(dir, "f-0001", "in_progress") # also changes the file size
+        edited = repo.fingerprint
+        edited.should_not eq(before_edit)
+
+        TkxSpec.create_ticket(dir, "f-0002", "Two")
+        added = repo.fingerprint
+        added.should_not eq(edited)
+
+        File.delete(TkxSpec.ticket_path(dir, "f-0002"))
+        repo.fingerprint.should eq(edited)
+      end
+    end
+
+    it "is empty for a repository with no tickets" do
+      TkxSpec.in_tmp_dir do |dir|
+        Dir.mkdir_p(TkxSpec.tickets_dir(dir))
+        Tkx::Adapters::Filesystem::TicketRepository.new(TkxSpec.tickets_dir(dir)).fingerprint.should eq("")
+      end
+    end
+  end
+
   describe "#create" do
     it "creates a ticket via the repository and returns it" do
       TkxSpec.in_tmp_dir do |dir|

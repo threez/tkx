@@ -26,6 +26,14 @@ describe Tkx::Tui::DetailsPaneSource do
       source.size.should eq(6) # 5 fields + trailing blank separator, no relations at all
     end
 
+    it "adds an Estimate row only when the ticket is estimated" do
+      sized = ticket("---\nid: a-0001\nstatus: open\nestimate: 5\n---\n# Sized\n")
+      plain_texts(Tkx::Tui::DetailsPaneSource.new(sized, {"a-0001" => sized})).should contain("Estimate: 5 pts")
+
+      unsized = ticket("---\nid: a-0002\nstatus: open\n---\n# Unsized\n")
+      plain_texts(Tkx::Tui::DetailsPaneSource.new(unsized, {"a-0002" => unsized})).none?(&.starts_with?("Estimate")).should be_true
+    end
+
     it "adds a Tags row only when the ticket has tags" do
       target = ticket("---\nid: a-0001\nstatus: open\ntags: [a, b]\n---\n# Tagged\n")
       by_id = {"a-0001" => target}

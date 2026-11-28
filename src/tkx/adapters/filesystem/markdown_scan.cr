@@ -9,7 +9,7 @@ module Tkx::Adapters::Filesystem
     # {start, finish} (finish exclusive), or nil if `header` isn't present.
     private def section_bounds(lines : Array(String), header : String) : {Int32, Int32}?
       idx = lines.index { |line| line.strip == header }
-      return nil unless idx
+      return unless idx
 
       rest = lines[(idx + 1)..]
       rel_end = rest.index(&.starts_with?("## "))

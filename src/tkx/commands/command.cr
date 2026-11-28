@@ -116,7 +116,7 @@ module Tkx
       end
 
       private def matching_equals_flag(arg : String) : {String, String}?
-        return nil unless arg.starts_with?("--") && arg.includes?('=')
+        return unless arg.starts_with?("--") && arg.includes?('=')
 
         name, value = arg.split('=', 2)
         @flags[name]? ? {name, value} : nil

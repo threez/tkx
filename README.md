@@ -36,6 +36,27 @@ ln -s "$PWD/bin/tkx" ~/.local/bin/tk
 `shards build` compiles a single binary into `bin/tkx`. Put it on your `PATH`
 (as shown above, or just add `bin/` itself to `PATH`).
 
+**System-wide (binary and man page):**
+
+```bash
+make build
+sudo make install          # /usr/local/bin/tkx and /usr/local/share/man/man1/tkx.1
+```
+
+Build first and install second, so the compiler doesn't run as root.
+`make install` builds `bin/tkx` itself if it's missing, and uses
+[install(1)](https://man.freebsd.org/install). Change the location with
+`PREFIX` (default `/usr/local`), or stage into a package root with `DESTDIR`:
+
+```bash
+sudo make install PREFIX=/opt/tkx
+make install DESTDIR=/tmp/stage
+sudo make uninstall
+```
+
+Afterwards `man tkx` works; on FreeBSD `/usr/local/share/man` is already on
+the default man path.
+
 ## Requirements
 
 `tkx` itself is a dependency-free Crystal binary (no bash, awk, or coreutils
@@ -71,25 +92,31 @@ Commands:
     --external-ref         External reference (e.g., gh-123, JIRA-456)
     --parent               Parent ticket ID
     --tags                 Comma-separated tags (e.g., --tags ui,backend,urgent)
+    -e, --estimate         Story points (1|2|3|5|8|13)
   start <id>               Set status to in_progress
   close <id>               Set status to closed
   reopen <id>              Set status to open
-  status <id> <status>     Update status (open|in_progress|closed)
+  status <id> <status>     Update status (open|ready|in_progress|review|closed)
+  estimate <id> <points|none> Set story points (1|2|3|5|8|13)
+  phase <id> <phase> [--force] Move to a phase (backlog|ready|in_progress|review|done)
+  rank <id> <top|up|down|bottom|position> Reorder a ticket within its phase
+  board [--width N]        Show the kanban board (phases as columns)
   dep <id> <dep-id>        Add dependency (id depends on dep-id)
   dep tree [--full] <id>   Show dependency tree (--full disables dedup)
   dep cycle                Find dependency cycles in open tickets
   undep <id> <dep-id>      Remove dependency
   link <id> <id> [id...]   Link tickets together (symmetric)
   unlink <id> <target-id>  Remove link between tickets
-  ready [-a X] [-T X]      List open/in-progress tickets with deps resolved
-  blocked [-a X] [-T X]    List open/in-progress tickets with unresolved deps
+  ready [-a X] [-T X]      List unfinished tickets whose deps are resolved (unblocked; not the 'ready' phase)
+  blocked [-a X] [-T X]    List unfinished tickets with unresolved deps
   closed [--limit=N] [-a X] [-T X] List recently closed tickets (default 20, by mtime)
   show <id>                Display ticket
   add-note <id> [text]     Append timestamped note (or pipe via stdin)
   ls, list                 List tickets with optional filters
   query [jq-filter]        Output tickets as JSON, optionally filtered with jq
   edit <id>                Open ticket in $EDITOR
-  tui                      Interactive terminal UI for browsing, filtering, and editing tickets
+  tui [--refresh SECONDS]  Interactive terminal UI for browsing, filtering, and editing tickets
+    -r, --refresh          Reload when tickets change on disk, every SECONDS [default: 2, 0 = off]
 
 Tickets stored as markdown files in .tickets/
 Supports partial ID matching (e.g., 'tkx show 5c4' matches 'nw-5c46')
@@ -101,6 +128,42 @@ overridable with the `TICKETS_DIR` env var.
 
 See [`man/tkx.1`](man/tkx.1) for the full command reference (`man
 ./man/tkx.1`, or `man tkx` if you've installed it into your `MANPATH`).
+
+## Board, phases and estimates
+
+Tickets move through five phases: **backlog → ready → in_progress → review →
+done**. They're stored in the ticket's existing `status` field, so older
+tickets keep working: `open` is the backlog and `closed` is done (`backlog`
+and `done` are accepted as aliases on input).
+
+```bash
+tkx create "Add login" --estimate 5   # story points: 1 2 3 5 8 13
+tkx estimate <id> 8                   # (re)estimate; `none` clears it
+tkx rank <id> top                     # order within a phase: top|up|down|bottom|<n>
+tkx phase <id> ready                  # needs an estimate (or --force)
+tkx phase <id> in_progress
+tkx board                             # columns per phase with counts and point totals
+```
+
+Estimating and ordering a task, then marking it `ready`, is the gate into
+the work phases. `rank` is per phase and stored as a `rank` field (lower
+first); unranked tickets sort after ranked ones, then by priority and id.
+Note that the older `ready` command still means "dependencies resolved",
+not the `ready` phase.
+
+`tkx board` prints the columns side by side (width from `--width`, `$COLUMNS`,
+or 120) and stacks them when the terminal is too narrow. In the TUI press `b`
+for the interactive board: `h`/`l` switch column, `j`/`k` pick a card,
+`H`/`L` move it to the previous/next phase, `K`/`J` reorder it, `+`/`-`
+change its estimate, `Enter` opens it. Every change is saved immediately. The
+board opens on the first phase that has cards, and a ticket's estimate shows
+in its Details pane and can be edited in its form.
+
+The list and the board reload themselves when ticket files change on disk
+(for example an agent using the CLI), keeping your selection on the same
+ticket. `r` does the same reload by hand and automatic refresh runs exactly
+that code. `tkx tui --refresh SECONDS` sets the poll interval (default 2,
+`0` turns it off). Ticket and edit screens are never refreshed under you.
 
 ## TUI
 
@@ -116,7 +179,8 @@ The main screen is a sortable, filterable table of every ticket:
 
 - `↑↓` navigate, `Enter` opens a ticket, `/` filters by substring (id,
   title, assignee, tags), `s` cycles the sort column, `f` cycles the status
-  filter (All → Open → In Progress → Closed)
+  filter (Active → Backlog → Ready → In Progress → Review → Done → All)
+- `b` opens the kanban board (see above)
 - `n` creates a new ticket, `d` deletes the selected ticket (with an
   are-you-sure prompt), `?` shows a help popup, `q` quits
 

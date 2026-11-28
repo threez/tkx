@@ -22,6 +22,11 @@ module Tkx
     abstract def blocking(id : String) : Array(Ticket)
     abstract def dependency_graph(exclude_closed : Bool = false) : DependencyGraph
 
+    # A cheap token that changes whenever any stored ticket is added,
+    # removed or modified -- compared across polls to decide whether the
+    # TUI needs to reload, without loading and parsing every ticket.
+    abstract def fingerprint : String
+
     # Escape hatch for `show`, which renders a ticket's own file verbatim
     # (byte-for-byte, including formatting/comments a strongly-typed model
     # can't carry) alongside typed cross-references to other tickets.
