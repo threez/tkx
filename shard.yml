@@ -4,11 +4,17 @@ version: 0.1.0
 authors:
   - Vincent Landgraf <vincent@landgrafx.de>
 
+description: |
+  Git-backed issue tracker for AI agents and humans: tickets are markdown files
+  in .tickets/, with dependencies, links, story-point estimates, a
+  backlog/ready/in_progress/review/done board (CLI and TUI) and a single
+  dependency-free binary.
+
 targets:
   tkx:
     main: src/main.cr
 
-crystal: '>= 1.19.0'
+crystal: '>= 1.19.1'
 
 dependencies:
   tui:
@@ -17,6 +23,6 @@ dependencies:
 development_dependencies:
   ameba:
     github: crystal-ameba/ameba
-    version: ~> 1.6.0
+    version: ~> 1.7
 
 license: MIT
