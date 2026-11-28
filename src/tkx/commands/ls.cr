@@ -29,7 +29,7 @@ module Tkx
       end
 
       def register_flags : Nil
-        parser.flag("--status", desc: "Filter by status (open|in_progress|closed)") { |v| @status_filter = v }
+        parser.flag("--status", desc: "Filter by status (open|ready|in_progress|review|closed)") { |v| @status_filter = v }
         parser.flag("-a", "--assignee", desc: "Filter by assignee") { |v| @assignee_filter = v }
         parser.flag("-T", "--tag", desc: "Filter by tag") { |v| @tag_filter = v }
       end

@@ -14,6 +14,10 @@ module Tkx
         register_flags
         return 1 unless parser.parse!
 
+        if (points = @opts.estimate) && !Ticket::ESTIMATES.includes?(points)
+          return error("Error: invalid estimate '#{points}'. Must be one of: #{Ticket::ESTIMATES.join(" ")}")
+        end
+
         if !@opts.parent.empty?
           @opts.parent = @repository.resolve_id(@opts.parent)
         end
@@ -29,6 +33,7 @@ module Tkx
         parser.flag("-p", "--priority", desc: "Priority 0-4, 0=highest [default: 2]") { |v| @opts.priority = v }
         parser.flag("-t", "--type", desc: "Type (bug|feature|task|epic|chore) [default: task]") { |v| @opts.issue_type = v }
         parser.flag("-a", "--assignee", desc: "Assignee") { |v| @opts.assignee = v }
+        parser.flag("-e", "--estimate", desc: "Story points (1|2|3|5|8|13)") { |v| @opts.estimate = v.to_i? || 0 }
         parser.flag("--external-ref", desc: "External reference (e.g., gh-123, JIRA-456)") { |v| @opts.external_ref = v }
         parser.flag("--parent", desc: "Parent ticket ID") { |v| @opts.parent = v }
         parser.flag("--tags", desc: "Comma-separated tags (e.g., --tags ui,backend,urgent)") { |v| @opts.tags = v }

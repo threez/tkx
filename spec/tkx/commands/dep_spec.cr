@@ -128,7 +128,7 @@ describe "tkx dep" do
         TkxSpec.add_dep(dir, "task-0001", "task-0002")
 
         result = TkxSpec.run("dep", "tree", "task-0001", dir: dir)
-        has_tree_chars = %w(├ └ │ ─).any? { |char| result.stdout.includes?(char) }
+        has_tree_chars = %w[├ └ │ ─].any? { |char| result.stdout.includes?(char) }
         has_tree_chars.should be_true
       end
     end

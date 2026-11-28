@@ -12,6 +12,8 @@ module Tkx::Tui
       case @ticket.status
       when "closed"      then TUI::Style.new(fg: TUI.color(:green))
       when "in_progress" then TUI::Style.new(fg: TUI.color(:yellow))
+      when "ready"       then TUI::Style.new(fg: TUI.color(:cyan))
+      when "review"      then TUI::Style.new(fg: TUI.color(:magenta))
       else                    TUI::Style.new
       end
     end

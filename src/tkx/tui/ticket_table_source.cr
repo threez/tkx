@@ -14,14 +14,16 @@ module Tkx::Tui
     @sort_key : Symbol = :id
 
     # {label, statuses} per filter step, cycled via App's 'f' binding --
-    # statuses nil means "All" (no filter). "Active" (open + in_progress)
-    # comes first since it's the default selection: the common case is
-    # wanting to see work that isn't done yet, not everything ever filed.
+    # statuses nil means "All" (no filter). "Active" (everything not yet
+    # done) comes first since it's the default selection: the common case
+    # is wanting to see work that isn't done yet, not everything ever filed.
     STATUS_FILTERS = [
-      {"Active", ["open", "in_progress"]},
-      {"open", ["open"]},
+      {"Active", ["open", "ready", "in_progress", "review"]},
+      {"backlog", ["open"]},
+      {"ready", ["ready"]},
       {"in_progress", ["in_progress"]},
-      {"closed", ["closed"]},
+      {"review", ["review"]},
+      {"done", ["closed"]},
       {"All", nil},
     ] of {String, Array(String)?}
 

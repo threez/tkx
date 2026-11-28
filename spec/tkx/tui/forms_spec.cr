@@ -65,6 +65,29 @@ describe "Tkx::Tui::FormBuilder" do
       end
     end
 
+    it "round-trips Estimate, and clears it again with the (none) option" do
+      TkxSpec.in_tmp_dir do |dir|
+        TkxSpec.create_ticket(dir, "a-0001", "Target")
+        repo = Tkx::Adapters::Filesystem::TicketRepository.new(TkxSpec.tickets_dir(dir))
+
+        target = repo.find!("a-0001")
+        estimate = Tkx::Tui::FormBuilder.new(repo).ticket_edit_fields(target).index_by(&.label)["Estimate"]
+
+        estimate.get.call(target).should eq("")
+        estimate.set.call(target, "8")
+        target = repo.find!("a-0001")
+        target.estimate.should eq(8)
+        estimate.get.call(target).should eq("8")
+
+        estimate.set.call(target, "")
+        repo.find!("a-0001").estimate.should be_nil
+      end
+    end
+
+    it "offers (none) plus every Fibonacci estimate" do
+      Tkx::Tui::ESTIMATE_OPTIONS.map(&.wire_value).should eq(["", "1", "2", "3", "5", "8", "13"])
+    end
+
     it "shows Created but never persists edits to it -- it's read-only" do
       TkxSpec.in_tmp_dir do |dir|
         TkxSpec.create_ticket(dir, "a-0001", "Target", created: "2024-01-01T00:00:00Z")

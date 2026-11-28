@@ -138,7 +138,7 @@ module Tkx::Adapters::Filesystem
     # ticket has no Notes section at all.
     private def notes_section(lines : Array(String)) : Array(String)?
       bounds = notes_bounds(lines)
-      return nil unless bounds
+      return unless bounds
 
       start, finish = bounds
       trim_blank(lines[start...finish])

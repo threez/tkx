@@ -90,7 +90,47 @@ Set a ticket's status to
 .TP
 .BI "status " "id status"
 Set a ticket's status directly. Status must be one of
-.IR open ", " in_progress ", " closed .
+.IR open ", " ready ", " in_progress ", " review ", " closed .
+.TP
+.BI "estimate " "id points"
+Set a ticket's story points. Points must be one of 1, 2, 3, 5, 8 or 13,
+or
+.I none
+to clear the estimate.
+.TP
+.BI "phase " "id phase " "[--force]"
+Move a ticket to a board phase:
+.IR backlog ", " ready ", " in_progress ", " review ", or " done .
+.I backlog
+and
+.I done
+are stored as the statuses
+.I open
+and
+.IR closed .
+Moving a ticket to
+.I ready
+requires an estimate unless
+.B \-\-force
+is given.
+.TP
+.BI "rank " "id position"
+Reorder a ticket within its current phase.
+.I position
+is one of
+.IR top ", " up ", " down ", " bottom ,
+or a 1-based position. Ranks of the phase are renumbered 1..n and stored
+in each ticket's
+.B rank
+field; unranked tickets sort after ranked ones, then by priority and id.
+.TP
+.BI "board " "[--width N]"
+Print a kanban board with one column per phase (backlog, ready,
+in_progress, review, done), each headed by its ticket count and total
+story points. Columns are shown side by side when the width (from
+.BR \-\-width ,
+.BR $COLUMNS ,
+or 120) allows, otherwise stacked.
 .TP
 .BI "dep " "id dep-id"
 Record that ticket
@@ -123,7 +163,7 @@ Remove a link between two tickets.
 List all open tickets.
 .TP
 .B active
-List all tickets that are open or in_progress.
+List all tickets that are not done (open, ready, in_progress or review).
 .TP
 .BI "mine " "[--active|--open|--in_progress]"
 List tickets assigned to the current user, as determined by the local
@@ -133,8 +173,10 @@ restrict the listing to open+in_progress, open only, or in_progress
 only, respectively.
 .TP
 .BI "ready " "[options]"
-List open/in-progress tickets whose dependencies are all resolved
-(i.e. ready to work on). Options:
+List unfinished tickets whose dependencies are all resolved (i.e.
+unblocked; this is not the
+.I ready
+board phase). Options:
 .RS
 .TP
 .BR \-a ", " \-\-assignee " " \fINAME\fR
@@ -145,7 +187,7 @@ Filter by tag.
 .RE
 .TP
 .BI "blocked " "[options]"
-List open/in-progress tickets that have unresolved dependencies. Takes
+List unfinished tickets that have unresolved dependencies. Takes
 the same
 .B \-a/\-\-assignee
 and
@@ -193,7 +235,7 @@ Options:
 .TP
 .BR \-\-status " " \fISTATUS\fR
 Filter by status:
-.IR open ", " in_progress ", or " closed .
+.IR open ", " ready ", " in_progress ", " review ", or " closed .
 .TP
 .BR \-a ", " \-\-assignee " " \fINAME\fR
 Filter by assignee.
@@ -217,9 +259,14 @@ process, which must be installed and on
 Open a ticket's file in
 .BR $EDITOR .
 .TP
-.B tui
+.BI "tui " "[--refresh SECONDS]"
 Launch a full-screen interactive terminal UI for browsing, filtering,
-and editing tickets. See
+and editing tickets. The list and board reload themselves when ticket
+files change on disk, polling every
+.I SECONDS
+(default 2;
+.B \-r/\-\-refresh 0
+turns it off). See
 .B TUI
 below.
 .TP
@@ -237,7 +284,27 @@ filters by substring (id, title, assignee, tags),
 .B s
 cycles the sort column,
 .B f
-cycles the status filter (All \(-> Open \(-> In Progress \(-> Closed).
+cycles the status filter (Active \(-> Backlog \(-> Ready \(-> In Progress \(-> Review \(-> Done \(-> All).
+.B b
+opens the kanban board:
+.B h/l
+switch column,
+.B j/k
+pick a card,
+.B H/L
+move it to the previous/next phase,
+.B K/J
+reorder it within its phase,
+.B +/\-
+change its estimate, and
+.B Enter
+opens it. Every change is saved immediately. The board opens on the first
+phase that has cards.
+.B r
+reloads the list or board from disk, keeping the selection on the same
+ticket; automatic refresh (see
+.BR tui )
+runs exactly the same reload.
 .B n
 creates a new ticket,
 .B d

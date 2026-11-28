@@ -36,7 +36,7 @@ describe "tkx status/start/close/reopen" do
         result = TkxSpec.run("status", "test-0001", "bogus", dir: dir)
         result.success?.should be_false
         result.stderr.should contain("Error: invalid status 'bogus'")
-        result.stderr.should contain("open in_progress closed")
+        result.stderr.should contain("open ready in_progress review closed")
       end
     end
 
@@ -64,7 +64,7 @@ describe "tkx status/start/close/reopen" do
         result = TkxSpec.run("status", "test-0001", dir: dir)
         result.success?.should be_false
         result.stderr.should contain("Usage:")
-        result.stderr.should contain("open in_progress closed")
+        result.stderr.should contain("open ready in_progress review closed")
       end
     end
   end

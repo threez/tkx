@@ -60,7 +60,7 @@ describe Tkx::Tui::TicketTableSource do
 
         source = Tkx::Tui::TicketTableSource.new(Tkx::Adapters::Filesystem::TicketRepository.new(TkxSpec.tickets_dir(dir)))
         source.set_tag_filter!(Set{"ui"})
-        source.cycle_status_filter! # "Active" -> "open"
+        source.cycle_status_filter! # "Active" -> "backlog" (open)
         source.reload("", :id)
         titles(source).should eq(["Open tagged"])
 
@@ -165,17 +165,17 @@ describe Tkx::Tui::TicketTableSource do
       end
     end
 
-    it "cycles Active -> open -> in_progress -> closed -> All -> Active" do
+    it "cycles Active -> each phase -> All -> Active" do
       TkxSpec.in_tmp_dir do |dir|
         source = Tkx::Tui::TicketTableSource.new(Tkx::Adapters::Filesystem::TicketRepository.new(TkxSpec.tickets_dir(dir)))
 
-        labels = (0..5).map do
+        labels = (0..7).map do
           label = source.status_filter_label
           source.cycle_status_filter!
           label
         end
 
-        labels.should eq(["Active", "open", "in_progress", "closed", "All", "Active"])
+        labels.should eq(["Active", "backlog", "ready", "in_progress", "review", "done", "All", "Active"])
       end
     end
   end

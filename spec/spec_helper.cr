@@ -79,7 +79,8 @@ module TkxSpec
   # silently cancel out against the fixture that feeds it.
   def self.create_ticket(dir : String, id : String, title : String,
                          priority : Int32 = 2, parent : String? = nil, status : String = "open",
-                         created : String = "2024-01-01T00:00:00Z") : String
+                         created : String = "2024-01-01T00:00:00Z",
+                         estimate : Int32? = nil, rank : Int32? = nil) : String
     Dir.mkdir_p(tickets_dir(dir))
     path = ticket_path(dir, id)
 
@@ -92,6 +93,8 @@ module TkxSpec
       io << "created: #{created}\n"
       io << "type: task\n"
       io << "priority: #{priority}\n"
+      io << "estimate: #{estimate}\n" if estimate
+      io << "rank: #{rank}\n" if rank
       io << "parent: #{parent}\n" if parent
       io << "---\n"
       io << "# #{title}\n"

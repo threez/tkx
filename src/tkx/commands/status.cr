@@ -3,7 +3,7 @@ require "./command"
 module Tkx
   module Commands
     class Status < Command
-      VALID_STATUSES = {"open", "in_progress", "closed"}
+      VALID_STATUSES = Ticket::STATUSES
 
       @[Register(usage: "start <id>", summary: "Set status to in_progress")]
       def start : Int32
@@ -23,7 +23,7 @@ module Tkx
       # NOTE: annotation args must be compile-time literals, so this
       # summary can't interpolate VALID_STATUSES -- keep it in sync by
       # hand if that set ever changes.
-      @[Register(name: "status", usage: "status <id> <status>", summary: "Update status (open|in_progress|closed)")]
+      @[Register(name: "status", usage: "status <id> <status>", summary: "Update status (open|ready|in_progress|review|closed)")]
       def run : Int32
         return usage("status <id> <status>\nValid statuses: #{VALID_STATUSES.join(" ")}") if @args.size < 2
 

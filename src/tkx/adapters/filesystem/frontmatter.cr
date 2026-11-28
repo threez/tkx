@@ -84,6 +84,7 @@ module Tkx::Adapters::Filesystem
       lines << "created: #{now}"
       lines << "type: #{opts.issue_type}"
       lines << "priority: #{opts.priority}"
+      lines << "estimate: #{opts.estimate}" if opts.estimate
       lines << "assignee: #{opts.assignee}" unless opts.assignee.empty?
       lines << "external-ref: #{opts.external_ref}" unless opts.external_ref.empty?
       lines << "parent: #{opts.parent}" unless opts.parent.empty?

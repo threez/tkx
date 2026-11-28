@@ -23,7 +23,7 @@ module Tkx
 
       private def to_json_line(ticket : Ticket) : String?
         fields = ticket.raw_fields
-        return nil if fields.empty?
+        return if fields.empty?
 
         JSON.build do |json|
           json.object do

@@ -46,6 +46,8 @@ module Tkx::Adapters::Filesystem
         notes: Comments.new(@content).parse,
         raw_fields: raw_fields,
         created: raw_fields["created"]? || "",
+        estimate: raw_fields["estimate"]?.try(&.to_i?),
+        rank: raw_fields["rank"]?.try(&.to_i?),
       )
     end
 
@@ -69,6 +71,8 @@ module Tkx::Adapters::Filesystem
       content = apply_optional(content, "tags", Tkx::Format.new(ticket.tags).bracket_list, blank: ticket.tags.empty?)
       content = apply_optional(content, "parent", ticket.parent || "")
       content = apply_optional(content, "external-ref", ticket.external_ref)
+      content = apply_optional(content, "estimate", ticket.estimate.to_s)
+      content = apply_optional(content, "rank", ticket.rank.to_s)
       content = Frontmatter.new(content).set("deps", Tkx::Format.new(ticket.deps).bracket_list)
       content = Frontmatter.new(content).set("links", Tkx::Format.new(ticket.links).bracket_list)
       content = Frontmatter.new(content).set("type", ticket.type)
